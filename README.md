@@ -175,6 +175,6 @@ Feel free to reach out if you have any questions or suggestions!
   <p>Made with ❤️ by Luiz Casara</p>
   <p>
     <a href="https://github.com/luizcasara">GitHub</a> •
-    <a href="https://linkedin.com/in/luizcasara">LinkedIn</a>
+    <a href="https://www.linkedin.com/in/luiz-casara/">LinkedIn</a>
   </p>
 </div>

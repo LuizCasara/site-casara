@@ -318,7 +318,7 @@ export default function About() {
           <div className="flex flex-wrap gap-3">
             {[
               {href: "https://github.com/LuizCasara", icon: <FaGithub size={18} />, label: "GitHub", track: "GitHub"},
-              {href: "https://www.linkedin.com/in/luiz-claudio-perin-casara-8bb1a5ab/", icon: <FaLinkedin size={18} />, label: "LinkedIn", track: "LinkedIn"},
+              {href: "https://www.linkedin.com/in/luiz-casara/", icon: <FaLinkedin size={18} />, label: "LinkedIn", track: "LinkedIn"},
               {href: "https://www.instagram.com/luiz_cpc", icon: <FaInstagram size={18} />, label: "Instagram", track: "Instagram"},
               {href: "https://wa.me/5545991119881", icon: <FaWhatsapp size={18} />, label: "WhatsApp", track: "WhatsApp"},
               {href: "https://bio.site/luizcasara", icon: <FaGlobe size={18} />, label: "Bio Site", track: "Bio Site"},
