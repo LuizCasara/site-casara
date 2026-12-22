@@ -169,6 +169,7 @@ export default function Book({
         ? [-(book.thicknessM / 2 + BALAO_FOLGA_M), 0, 0]
         : [0, book.heightM / 2 + BALAO_FOLGA_M, 0];
 
+    const temCapaFrontal = coverTexture !== null && coverTexture !== undefined;
     const geometry = useMemo(() => {
         const geo = new THREE.BoxGeometry(book.thicknessM, book.heightM, BOOK_DEPTH_M);
         setBoxFaceUV(geo, SPINE_FACE_INDEX, uvRange.u0, uvRange.u1, 0, 1);
@@ -185,8 +186,28 @@ export default function Book({
         // Depende de `isOpen` porque um livro da mesa passa pelos dois estados:
         // deitado na pilha e, ao abrir, levantado de frente.
         if (restVariant === 'capa' && !isOpen) setBoxFaceUV(geo, COVER_FACE_INDEX, 1, 0, 1, 0);
+        // Cada grupo vira um draw call (em cada passe que percorre a cena). O
+        // BoxGeometry traz 6 grupos de 2 triângulos; faces vizinhas com o MESMO
+        // material viram um grupo só — mesmos triângulos, mesmo material, nenhum
+        // pixel muda. Sem capa com textura (livro na estante) são 3 grupos, não 6.
+        // O índice do material continua sendo o da primeira face do grupo.
+        const faceDistintas = new Set<number>([SPINE_FACE_INDEX]);
+        if (temCapaFrontal) faceDistintas.add(COVER_FACE_INDEX);
+        const chaveDaFace = (f: number) => (faceDistintas.has(f) ? f : -1);
+        const grupos = geo.groups.slice();
+        geo.clearGroups();
+        let atual = {...grupos[0]};
+        for (let i = 1; i < grupos.length; i++) {
+            const g = grupos[i];
+            if (chaveDaFace(g.materialIndex ?? i) === chaveDaFace(atual.materialIndex ?? 0)) atual.count += g.count;
+            else {
+                geo.addGroup(atual.start, atual.count, atual.materialIndex);
+                atual = {...g};
+            }
+        }
+        geo.addGroup(atual.start, atual.count, atual.materialIndex);
         return geo;
-    }, [book.thicknessM, book.heightM, uvRange.u0, uvRange.u1, restVariant, isOpen]);
+    }, [book.thicknessM, book.heightM, uvRange.u0, uvRange.u1, restVariant, isOpen, temCapaFrontal]);
     // Geometrias/materiais criados via `new THREE.X()` em código (em vez de JSX)
     // não são descartados automaticamente pelo R3F ao desmontar ou recalcular —
     // sem isso, filtrar livros no índice vaza memória de GPU ao longo da sessão.
