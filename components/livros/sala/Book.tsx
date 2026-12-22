@@ -187,25 +187,28 @@ export default function Book({
         // deitado na pilha e, ao abrir, levantado de frente.
         if (restVariant === 'capa' && !isOpen) setBoxFaceUV(geo, COVER_FACE_INDEX, 1, 0, 1, 0);
         // Cada grupo vira um draw call (em cada passe que percorre a cena). O
-        // BoxGeometry traz 6 grupos de 2 triângulos; faces vizinhas com o MESMO
-        // material viram um grupo só — mesmos triângulos, mesmo material, nenhum
-        // pixel muda. Sem capa com textura (livro na estante) são 3 grupos, não 6.
-        // O índice do material continua sendo o da primeira face do grupo.
+        // BoxGeometry traz 6 grupos de 2 triângulos. Reordenamos as faces no
+        // buffer de índices para que as de mesmo material fiquem contíguas e
+        // então as fundimos: mesmos triângulos, mesmo material, nenhum pixel
+        // muda (só a ordem de desenho, e a cena é opaca com teste de
+        // profundidade). Estante: 2 grupos (capa x5 + lombada); com capa
+        // texturizada: 3. O índice do material é o da primeira face do grupo.
         const faceDistintas = new Set<number>([SPINE_FACE_INDEX]);
         if (temCapaFrontal) faceDistintas.add(COVER_FACE_INDEX);
         const chaveDaFace = (f: number) => (faceDistintas.has(f) ? f : -1);
-        const grupos = geo.groups.slice();
+        const ordem = [0, 1, 2, 3, 4, 5].sort((a, b) => chaveDaFace(a) - chaveDaFace(b) || a - b);
+        const indiceAntigo = geo.getIndex()!.array;
+        const indiceNovo = new (indiceAntigo.constructor as Uint16ArrayConstructor)(indiceAntigo.length);
+        ordem.forEach((face, pos) => indiceNovo.set(indiceAntigo.subarray(face * 6, face * 6 + 6), pos * 6));
+        geo.setIndex(new THREE.BufferAttribute(indiceNovo, 1));
         geo.clearGroups();
-        let atual = {...grupos[0]};
-        for (let i = 1; i < grupos.length; i++) {
-            const g = grupos[i];
-            if (chaveDaFace(g.materialIndex ?? i) === chaveDaFace(atual.materialIndex ?? 0)) atual.count += g.count;
-            else {
-                geo.addGroup(atual.start, atual.count, atual.materialIndex);
-                atual = {...g};
+        let inicio = 0;
+        for (let i = 1; i <= ordem.length; i++) {
+            if (i === ordem.length || chaveDaFace(ordem[i]) !== chaveDaFace(ordem[inicio])) {
+                geo.addGroup(inicio * 6, (i - inicio) * 6, ordem[inicio]);
+                inicio = i;
             }
         }
-        geo.addGroup(atual.start, atual.count, atual.materialIndex);
         return geo;
     }, [book.thicknessM, book.heightM, uvRange.u0, uvRange.u1, restVariant, isOpen, temCapaFrontal]);
     // Geometrias/materiais criados via `new THREE.X()` em código (em vez de JSX)
