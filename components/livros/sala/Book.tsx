@@ -169,6 +169,7 @@ export default function Book({
         ? [-(book.thicknessM / 2 + BALAO_FOLGA_M), 0, 0]
         : [0, book.heightM / 2 + BALAO_FOLGA_M, 0];
 
+    const temCapaFrontal = coverTexture !== null && coverTexture !== undefined;
     const geometry = useMemo(() => {
         const geo = new THREE.BoxGeometry(book.thicknessM, book.heightM, BOOK_DEPTH_M);
         setBoxFaceUV(geo, SPINE_FACE_INDEX, uvRange.u0, uvRange.u1, 0, 1);
@@ -185,8 +186,31 @@ export default function Book({
         // Depende de `isOpen` porque um livro da mesa passa pelos dois estados:
         // deitado na pilha e, ao abrir, levantado de frente.
         if (restVariant === 'capa' && !isOpen) setBoxFaceUV(geo, COVER_FACE_INDEX, 1, 0, 1, 0);
+        // Cada grupo vira um draw call (em cada passe que percorre a cena). O
+        // BoxGeometry traz 6 grupos de 2 triângulos. Reordenamos as faces no
+        // buffer de índices para que as de mesmo material fiquem contíguas e
+        // então as fundimos: mesmos triângulos, mesmo material, nenhum pixel
+        // muda (só a ordem de desenho, e a cena é opaca com teste de
+        // profundidade). Estante: 2 grupos (capa x5 + lombada); com capa
+        // texturizada: 3. O índice do material é o da primeira face do grupo.
+        const faceDistintas = new Set<number>([SPINE_FACE_INDEX]);
+        if (temCapaFrontal) faceDistintas.add(COVER_FACE_INDEX);
+        const chaveDaFace = (f: number) => (faceDistintas.has(f) ? f : -1);
+        const ordem = [0, 1, 2, 3, 4, 5].sort((a, b) => chaveDaFace(a) - chaveDaFace(b) || a - b);
+        const indiceAntigo = geo.getIndex()!.array;
+        const indiceNovo = new (indiceAntigo.constructor as Uint16ArrayConstructor)(indiceAntigo.length);
+        ordem.forEach((face, pos) => indiceNovo.set(indiceAntigo.subarray(face * 6, face * 6 + 6), pos * 6));
+        geo.setIndex(new THREE.BufferAttribute(indiceNovo, 1));
+        geo.clearGroups();
+        let inicio = 0;
+        for (let i = 1; i <= ordem.length; i++) {
+            if (i === ordem.length || chaveDaFace(ordem[i]) !== chaveDaFace(ordem[inicio])) {
+                geo.addGroup(inicio * 6, (i - inicio) * 6, ordem[inicio]);
+                inicio = i;
+            }
+        }
         return geo;
-    }, [book.thicknessM, book.heightM, uvRange.u0, uvRange.u1, restVariant, isOpen]);
+    }, [book.thicknessM, book.heightM, uvRange.u0, uvRange.u1, restVariant, isOpen, temCapaFrontal]);
     // Geometrias/materiais criados via `new THREE.X()` em código (em vez de JSX)
     // não são descartados automaticamente pelo R3F ao desmontar ou recalcular —
     // sem isso, filtrar livros no índice vaza memória de GPU ao longo da sessão.
